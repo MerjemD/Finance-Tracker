@@ -1,0 +1,5 @@
+financeapp\TransactionManager.class
+financeapp\MongoDBConnection.class
+financeapp\Main.class
+financeapp\Transaction.class
+financeapp\FinanceTrackerForm.class
