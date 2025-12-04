@@ -15,19 +15,43 @@ public class FinanceTrackerForm {
     private JLabel incomeLabel;
     private JLabel expensesLabel;
     private JLabel balanceLabel;
+    private JPanel panel1;
+    private JButton updateButton;
+    private JButton deleteButton;
+    private JButton exportButton;
+    private JComboBox categoryCombo;
 
     private financeapp.TransactionManager manager;
-    private JPanel panel1;
 
     public FinanceTrackerForm() {
+
         manager = new financeapp.TransactionManager();
+
+        categoryCombo.addItem("Plata");
+        categoryCombo.addItem("Hrana");
+        categoryCombo.addItem("Racuni");
+        categoryCombo.addItem("Zabava");
+        categoryCombo.addItem("Prijevoz");
+        categoryCombo.addItem("Ostalo");
 
         loadDataIntoTable();
         updateSummary();
 
+        transactionTable.getSelectionModel().addListSelectionListener(e -> {
+            int row = transactionTable.getSelectedRow();
+            if (row != -1) {
+
+                typeCombo.setSelectedItem(transactionTable.getValueAt(row, 0).toString());
+                amountField.setText(transactionTable.getValueAt(row, 1).toString());
+                descriptionField.setText(transactionTable.getValueAt(row, 2).toString());
+                categoryCombo.setSelectedItem(transactionTable.getValueAt(row, 4).toString());
+            }
+        });
+
         addButton.addActionListener(e -> {
             try {
                 String type = (String) typeCombo.getSelectedItem();
+                String category = (String) categoryCombo.getSelectedItem();
                 double amount = Double.parseDouble(amountField.getText());
                 String description = descriptionField.getText();
 
@@ -36,7 +60,9 @@ public class FinanceTrackerForm {
                     return;
                 }
 
-                financeapp.Transaction t = new financeapp.Transaction(type, amount, description);
+                financeapp.Transaction t =
+                        new financeapp.Transaction(type, amount, description, null, category);
+
                 manager.addTransaction(t);
 
                 loadDataIntoTable();
@@ -49,27 +75,96 @@ public class FinanceTrackerForm {
                 JOptionPane.showMessageDialog(null, "Amount must be a number!");
             }
         });
+
+        updateButton.addActionListener(e -> {
+            int row = transactionTable.getSelectedRow();
+            if (row == -1) {
+                JOptionPane.showMessageDialog(null, "Select a row first!");
+                return;
+            }
+
+            String id = transactionTable.getValueAt(row, 3).toString();
+            String type = (String) typeCombo.getSelectedItem();
+            String category = (String) categoryCombo.getSelectedItem();
+            double amount = Double.parseDouble(amountField.getText());
+            String description = descriptionField.getText();
+
+            manager.updateTransaction(id, type, amount, description, category);
+
+            loadDataIntoTable();
+            updateSummary();
+        });
+
+        deleteButton.addActionListener(e -> {
+            int row = transactionTable.getSelectedRow();
+            if (row == -1) {
+                JOptionPane.showMessageDialog(null, "Select a row!");
+                return;
+            }
+
+            int confirm = JOptionPane.showConfirmDialog(null,
+                    "Jeste li sigurni da želite izbrisati ovu transakciju?",
+                    "Potvrda brisanja",
+                    JOptionPane.YES_NO_OPTION);
+
+            if (confirm == JOptionPane.YES_OPTION) {
+                String id = transactionTable.getValueAt(row, 3).toString();
+                manager.deleteTransaction(id);
+                loadDataIntoTable();
+                updateSummary();
+            }
+        });
+
+
+        exportButton.addActionListener(e -> {
+            try {
+                JFileChooser fileChooser = new JFileChooser();
+                if (fileChooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
+
+                    java.io.PrintWriter writer =
+                            new java.io.PrintWriter(fileChooser.getSelectedFile());
+
+                    writer.println("Ukupni prihod: " + manager.getTotalIncome());
+                    writer.println("Ukupni rashod: " + manager.getTotalExpense());
+                    writer.println("Stanje: " + (manager.getTotalIncome() - manager.getTotalExpense()));
+                    writer.println();
+                    writer.println("Rashodi po kategorijama:");
+
+                    writer.close();
+                    JOptionPane.showMessageDialog(null, "Exportovan uspješno!");
+                }
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(null, "Greška pri exportu!");
+            }
+        });
     }
 
+
     private void loadDataIntoTable() {
-        ArrayList<financeapp.Transaction>list = manager.getAllTransactions();
+
+        ArrayList<financeapp.Transaction> list = manager.getAllTransactions();
 
         DefaultTableModel model = new DefaultTableModel();
         model.addColumn("Type");
         model.addColumn("Amount");
         model.addColumn("Description");
+        model.addColumn("ID");
+        model.addColumn("Category");
 
         for (financeapp.Transaction t : list) {
             model.addRow(new Object[]{
                     t.getType(),
                     t.getAmount(),
-                    t.getDescription()
+                    t.getDescription(),
+                    t.getId(),
+                    t.getCategory()
             });
         }
 
         transactionTable.setModel(model);
     }
 
+    // SUMMARY
     private void updateSummary() {
         double income = manager.getTotalIncome();
         double expense = manager.getTotalExpense();
@@ -84,4 +179,3 @@ public class FinanceTrackerForm {
         return mainPanel;
     }
 }
-
